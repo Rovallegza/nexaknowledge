@@ -20,7 +20,8 @@ st.set_page_config(
 st.markdown('''<style>
 .block-container {padding-top: 2rem; padding-bottom: 3rem; max-width: 1240px;}
 h1, h2, h3 {letter-spacing: -0.03em;}
-div[data-testid="stMetric"] {background:#eff6ff; border:1px solid #dbeafe; padding:12px; border-radius:12px;}
+/* Sin color fijo: toma el del tema activo, para que funcione en claro y en oscuro. */
+div[data-testid="stMetric"] {background:var(--secondary-background-color); border:1px solid rgba(128,145,165,.35); padding:12px; border-radius:12px;}
 </style>''', unsafe_allow_html=True)
 
 if 'sistema' not in st.session_state:
@@ -112,18 +113,22 @@ def construir_subgrafo(area_filtro: str, tipo_filtro: str, concepto_filtro: str,
 
 
 def dibujar_grafo(grafo: nx.MultiDiGraph, doc_foco_id: str | None):
+    # El lienzo es transparente para que el grafo se integre con el tema
+    # activo de Streamlit, sea claro u oscuro. Por eso ningún texto puede
+    # quedar suelto sobre el fondo: cada etiqueta lleva su propia caja.
     fig, ax = plt.subplots(figsize=(11, 6.2))
-    fig.patch.set_facecolor('white')
-    ax.set_facecolor('white')
+    fig.patch.set_alpha(0.0)
+    ax.set_facecolor('none')
     ax.axis('off')
 
     if grafo.number_of_nodes() == 0:
-        ax.text(0.5, 0.5, 'Sin nodos para los filtros seleccionados', ha='center', va='center')
+        ax.text(0.5, 0.5, 'Sin nodos para los filtros seleccionados',
+                ha='center', va='center', color='#64748B')
         return fig
 
-    pos = nx.spring_layout(grafo, seed=42, k=1.15)
+    pos = nx.spring_layout(grafo, seed=42, k=1.9, iterations=120)
     colores_grupo = {
-        'Documento': '#10243A',
+        'Documento': '#1B3A5C',
         'Categoría (Área)': '#0D8796',
         'Categoría (Tipo)': '#D97706',
         'Concepto': '#6D28D9',
@@ -138,7 +143,8 @@ def dibujar_grafo(grafo: nx.MultiDiGraph, doc_foco_id: str | None):
         es_resaltada = bool(vecinos_foco and (u in vecinos_foco and v in vecinos_foco))
         nx.draw_networkx_edges(
             grafo, pos, edgelist=[(u, v)], ax=ax,
-            edge_color='#0D8796' if es_resaltada else '#CBD5E1',
+            # Gris medio: legible tanto sobre fondo blanco como oscuro.
+            edge_color='#0D8796' if es_resaltada else '#94A3B8',
             width=2.2 if es_resaltada else 1.1,
             arrows=True, arrowsize=14,
             connectionstyle='arc3,rad=0.06',
@@ -152,18 +158,32 @@ def dibujar_grafo(grafo: nx.MultiDiGraph, doc_foco_id: str | None):
         nx.draw_networkx_nodes(
             grafo, pos, nodelist=nodos_g, ax=ax,
             node_color=color, node_size=sizes, alpha=0.95,
-            edgecolors='#111827', linewidths=1.4,
+            edgecolors='#94A3B8', linewidths=1.4,
         )
 
-    etiquetas = {n: attrs.get('label', n) for n, attrs in grafo.nodes(data=True)}
-    nx.draw_networkx_labels(
-        grafo, pos, labels=etiquetas, ax=ax,
-        font_size=8, font_color='white', font_weight='bold',
-    )
+    # Las etiquetas son más anchas que el nodo, así que el texto sobresale del
+    # círculo. Cada una se dibuja sobre una caja del color de su grupo: así el
+    # texto blanco se lee igual con fondo claro que con fondo oscuro.
+    for grupo, color in colores_grupo.items():
+        etiquetas_g = {n: attrs.get('label', n)
+                       for n, attrs in grafo.nodes(data=True)
+                       if attrs.get('grupo') == grupo}
+        if not etiquetas_g:
+            continue
+        nx.draw_networkx_labels(
+            grafo, pos, labels=etiquetas_g, ax=ax,
+            font_size=8, font_color='white', font_weight='bold',
+            bbox=dict(boxstyle='round,pad=0.25', facecolor=color,
+                      edgecolor='#94A3B8', linewidth=0.7, alpha=0.96),
+        )
 
     for grupo, color in colores_grupo.items():
-        ax.scatter([], [], c=color, s=110, label=grupo, edgecolors='#111827', linewidths=1.0)
-    ax.legend(loc='upper left', frameon=True, facecolor='#F8FAFC', fontsize=8.5)
+        ax.scatter([], [], c=color, s=110, label=grupo, edgecolors='#64748B', linewidths=1.0)
+    leyenda = ax.legend(loc='upper left', frameon=True, facecolor='#F8FAFC',
+                        edgecolor='#94A3B8', framealpha=0.96, fontsize=8.5)
+    # El panel de la leyenda es claro siempre, así que su texto va en oscuro.
+    for texto in leyenda.get_texts():
+        texto.set_color('#10243A')
     fig.tight_layout()
     return fig
 

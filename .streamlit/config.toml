@@ -1,8 +1,19 @@
-[theme]
+# Dos temas declarados: Streamlit muestra el selector nativo en
+# ⋮ → Settings → Light / Dark y, por defecto, sigue la preferencia
+# del sistema operativo de quien abre la app.
+# Un bloque [theme] plano fijaría uno solo y ocultaría el selector.
+
+[theme.light]
 primaryColor = "#0D8796"
 backgroundColor = "#FFFFFF"
 secondaryBackgroundColor = "#EFF6FF"
 textColor = "#10243A"
+
+[theme.dark]
+primaryColor = "#3FB8C6"
+backgroundColor = "#10243A"
+secondaryBackgroundColor = "#17324E"
+textColor = "#E8F1F6"
 
 [server]
 headless = true

@@ -45,12 +45,27 @@ def registrar_consulta(texto: str) -> None:
     st.session_state.historial_consultas = hist[-10:]
 
 
+def etiquetas_de_foco(doc_obj: dict) -> dict[str, str]:
+    """Etiquetas con las que cada selector identifica a un documento."""
+    return {
+        'g_foco': f"{doc_obj['id']} — {doc_obj['titulo']}",
+        'rec_doc_sel': f"{doc_obj['id']} — {doc_obj['titulo']} ({doc_obj['tipo']})",
+    }
+
+
 def seleccionar_documento_foco(doc_id: str) -> None:
     st.session_state.doc_foco_id = doc_id
     doc_obj = next((d for d in sistema.documentos if d['id'] == doc_id), None)
-    if doc_obj:
-        st.session_state.g_foco = f"{doc_obj['id']} — {doc_obj['titulo']}"
-        st.session_state.rec_doc_sel = f"{doc_obj['id']} — {doc_obj['titulo']} ({doc_obj['tipo']})"
+    if not doc_obj:
+        return
+    for clave, valor in etiquetas_de_foco(doc_obj).items():
+        try:
+            st.session_state[clave] = valor
+        except Exception:
+            # Streamlit recorre el script de arriba abajo, así que un selector
+            # declarado en una pestaña anterior ya está instanciado y rechaza la
+            # escritura en su clave. Se deja pendiente para la pasada siguiente.
+            st.session_state.foco_pendiente = doc_id
 
 
 def construir_subgrafo(area_filtro: str, tipo_filtro: str, concepto_filtro: str,
@@ -186,6 +201,16 @@ def dibujar_grafo(grafo: nx.MultiDiGraph, doc_foco_id: str | None):
         texto.set_color('#10243A')
     fig.tight_layout()
     return fig
+
+
+# Un foco que quedó pendiente de una pasada anterior se aplica aquí, antes de que
+# se instancie ningún selector, que es el único momento en que Streamlit lo admite.
+_pendiente = st.session_state.pop('foco_pendiente', None)
+if _pendiente:
+    _doc = next((d for d in sistema.documentos if d['id'] == _pendiente), None)
+    if _doc:
+        for _clave, _valor in etiquetas_de_foco(_doc).items():
+            st.session_state[_clave] = _valor
 
 
 # Encabezado y métricas
